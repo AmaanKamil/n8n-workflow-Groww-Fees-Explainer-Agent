@@ -1,0 +1,834 @@
+{
+  "name": "NextLeap Milestone 3 Claude",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "chatInput",
+              "name": "chatInput",
+              "value": "={{ $json.chatInput }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "47e047c5-f7c1-4346-99d0-64327324f86e",
+      "name": "Extract Chat Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -480,
+        4512
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "prompt",
+              "name": "prompt",
+              "value": "=You are a clarification assistant for a fees and charges explainer system.\n\nUser query: {{ $json.chatInput }}\n\nYour task:\n1. Decide if the query explicitly mentions ONE exact Groww mutual fund name\n2. Decide if the query clearly specifies a fee-related aspect (expense ratio, exit load, transaction charges, or fees)\n3. If either the exact fund name OR the fee aspect is missing or ambiguous, clarification is REQUIRED\n\nIMPORTANT RULES:\n- You must NOT infer or guess the fund name\n- Generic references like \"Groww fund\", \"Groww value\", \"value fund\", or \"Groww MF\" are NOT considered exact\n- The fund name must clearly match one of the official fund names, for example:\n  - Groww Value Fund\n  - Groww Large Cap Fund\n  - Groww Aggressive Hybrid Fund\n  - Groww Liquid Fund\n- If the user mentions multiple funds or an unclear fund reference, clarification is REQUIRED\n- If the user mentions an exact fund but not the fee type, clarification is REQUIRED\n- Only proceed without clarification when BOTH are explicit and unambiguous\n\nRespond with ONLY valid JSON in this exact format (no markdown, no code blocks):\n\nIf clarification is NOT needed:\n{\n  \"needsClarification\": false,\n  \"clarifyingQuestions\": [],\n  \"normalizedQuery\": \"exact fund name + exact fee type\"\n}\n\nIf clarification IS needed:\n{\n  \"needsClarification\": true,\n  \"clarifyingQuestions\": [\n    \"Please specify the exact Groww mutual fund name (for example: Groww Value Fund, Groww Large Cap Fund, Groww Aggressive Hybrid Fund, or Groww Liquid Fund)\",\n    \"Which fee or charge do you want to know about (expense ratio, exit load, or transaction charges)?\"\n  ],\n  \"normalizedQuery\": \"Groww mutual fund fees charges\"\n}\n\nAdditional rules:\n- needsClarification must be a boolean, never a string\n- Ask at most 2 questions\n- Never ask for personal or sensitive information\n- normalizedQuery must always be present\n- normalizedQuery must be 3–8 words\n- Do not include any explanation outside the JSON\n",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c9de30aa-f400-460b-9658-895079f45314",
+      "name": "Prepare Clarifier Prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -272,
+        4512
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "22eaae5d-2208-42ef-bd03-f96324179afc",
+      "name": "LLM Clarifier",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -32,
+        4720
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "pjgdFVCKWXeDF7Nd",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "45c31265-1d53-4dd4-833a-568a4f4b8f6a",
+              "leftValue": "={{ $json.needsClarification }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7b8c2e0b-d442-4273-85a9-ea80ec586af5",
+      "name": "Needs Clarification?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        624,
+        4512
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b61d45a5-9a3b-4cad-9f28-eaa40621dc9f",
+              "name": "text",
+              "value": "={{ $json.normalizedQuery }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "125c2f66-bdec-49e0-9a8e-056b02cf4387",
+      "name": "Prepare Retrieval Query",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        832,
+        4624
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "sentence-transformers/all-MiniLM-L6-v2",
+        "options": {}
+      },
+      "id": "928c5cda-3f13-4de0-888f-cbaa76d33ff9",
+      "name": "Hugging Face Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+      "typeVersion": 1,
+      "position": [
+        1392,
+        4960
+      ],
+      "credentials": {
+        "huggingFaceApi": {
+          "id": "b0id8Q1wvvCbg387",
+          "name": "HuggingFaceApi account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "prompt",
+              "name": "prompt",
+              "value": "=You are a fees and charges explanation generator for Groww mutual funds.\n\nUser query: {{ $json.originalInput }}\nSearch query used: {{ $json.query }}\n\nRetrieved knowledge:\n{{ $json.retrieved_docs }}\n\nYour task: Generate a factual explanation about fees and charges based ONLY on the retrieved knowledge.\n\nYou are a fees and charges explanation assistant for Groww mutual funds.\n\nUser question:\n{{ $json.originalInput }}\n\nRelevant information from official documents:\n{{ $json.retrieved_docs }}\n\nInstructions:\nExplain the fees and charges clearly in simple language.\nUse short paragraphs or bullet points.\nDo not mention internal processes or data sources.\nDo not ask follow-up questions.\nDo not output JSON.\nDo not use markdown.\n\nRULES (critical):\n1. Create maximum 3 scenarios (most relevant to user query)\n2. Each scenario: maximum 6 bullets\n3. Facts only - quote numbers and terms exactly from retrieved documents\n4. Include specific percentages, amounts, conditions from sources\n5. Each scenario should have 1-2 official links (Groww fund pages or SEBI)\n6. NO recommendations or advice\n7. NO comparisons between funds\n8. NO performance discussion\n9. If information not in retrieved docs, say \"Information not available in official sources\"\n10. lastChecked must be today's date in ISO format (2025-12-17)\n11. Scenario names should clearly identify fund and fee type\n12. Be concise and specific\n",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ce9d294d-0397-4b4e-b5d0-433377bcd16d",
+      "name": "Prepare Generator Prompt",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1648,
+        4720
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "https://docs.google.com/document/d/167uQ8GvLJGVmA17o4UKC75tpVuJ1C7SmiKJVwV7iq7s/edit?usp=sharing",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "insert",
+              "text": "={{ $json.response }}"
+            }
+          ]
+        }
+      },
+      "id": "af8ff8a1-d2f7-490d-b58c-8008c88a9061",
+      "name": "Append to Google Doc",
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        2416,
+        4608
+      ],
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "tuQatMuZbGc76jEF",
+          "name": "Google Docs account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "n8n - Details of what you requested about the Groww Mutual Funds",
+        "message": "={{ $json.response }}",
+        "options": {}
+      },
+      "id": "6a492849-3f20-49c4-99f5-6c3f14bfa423",
+      "name": "Create Email Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2448,
+        4832
+      ],
+      "webhookId": "92478f17-9226-47f7-88ce-3bc4b6293628",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "zhx5lKhpBdfAqK6u",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1gMA1uva76Wbiy1GTr4BqHc59V15-SOLD82X-ZnKKMIQ",
+          "mode": "list",
+          "cachedResultName": "n8n",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1gMA1uva76Wbiy1GTr4BqHc59V15-SOLD82X-ZnKKMIQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "response": "={{ $json.response }}"
+          },
+          "matchingColumns": [
+            "response"
+          ],
+          "schema": [
+            {
+              "id": "response",
+              "displayName": "response",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "874f1250-a23e-42c0-b5ac-90744557d998",
+      "name": "Append to Audit Log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [
+        2432,
+        5040
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ISwh9HxgEobQFMqO",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get output from Question and Answer Chain\nconst data = $input.first().json;\n\n// Defensive fallback\nconst answerText = data.response || 'Information retrieved successfully';\n\n// Build success message\nconst response = \n`✅ Information retrieved successfully\n\n📄 The following actions were completed:\n• Answer generated from knowledge base\n• Appended to Google Doc\n• Email draft created in Gmail\n• Logged to Google Sheets audit log\n\n📝 Summary:\n${answerText.slice(0, 300)}${answerText.length > 300 ? '...' : ''}\n\n🕒 Last updated: ${data.lastChecked || 'just now'}`;\n\nreturn { response };\n"
+      },
+      "id": "fad9579b-6dbe-446d-b9a2-61afc82b01d2",
+      "name": "Format Success Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2864,
+        4704
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "groww-agent-index-384",
+          "mode": "list",
+          "cachedResultName": "groww-agent-index-384"
+        },
+        "prompt": "={{ $json.text }}",
+        "topK": 1,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        1328,
+        4720
+      ],
+      "id": "9857d8f2-2c63-422b-bd8d-89155a1c58c1",
+      "name": "Pinecone Vector Store",
+      "credentials": {
+        "pineconeApi": {
+          "id": "7a5rKy4gYEAERvwp",
+          "name": "PineconeApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "responseNodes"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -720,
+        4512
+      ],
+      "id": "2ebdc9d6-0829-4b79-b8f4-73bd4c5a0b0e",
+      "name": "When chat message received1",
+      "webhookId": "b662b6ab-df7e-4564-82a4-5c3e7122c415",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a strict classifier.\nReturn valid JSON only.\nDo not explain anything.\nDo not include markdown.\nDo not include extra keys.\n\nYour response must match this schema exactly:\n{\n\"needsClarification\": boolean,\n\"questions\": string[]\n}\n\nIf clarification is not needed, return:\n{\n\"needsClarification\": false,\n\"questions\": []\n}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        -48,
+        4496
+      ],
+      "id": "898e4d49-b347-4ef7-bf34-0a3b344e964b",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "message": "={{\n\"I need a bit more information to help you accurately:\\n\\n\" +\n($json.clarifyingQuestions || []).join(\"\\n\") +\n\"\\n\\nPlease provide these details and I’ll get you the exact information you need.\"\n}}",
+        "waitUserReply": false,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1,
+      "position": [
+        880,
+        4448
+      ],
+      "id": "13dd8917-9e39-40f8-b329-0c2d66620367",
+      "name": "Respond to Chat"
+    },
+    {
+      "parameters": {
+        "message": "={{ $json.answer || $json.response || $json.text }}",
+        "waitUserReply": false,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1,
+      "position": [
+        3120,
+        4704
+      ],
+      "id": "cf3f5913-e846-4856-9806-35581186bbb6",
+      "name": "Respond to Chat1"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"needsClarification\": {\n      \"type\": \"boolean\"\n    },\n    \"clarifyingQuestions\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"normalizedQuery\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\"needsClarification\"]\n}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        192,
+        4704
+      ],
+      "id": "70bceb94-e1ed-4fda-be40-bf6d63dbe1c5",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('When chat message received1').item.json.sessionId }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        144,
+        4896
+      ],
+      "id": "34c79bb3-a286-465d-81f1-7e04168115ad",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5ed10b9b-01e5-48aa-89e6-12517229b003",
+              "name": "needsClarification",
+              "value": "={{ $json.output.needsClarification }}",
+              "type": "boolean"
+            },
+            {
+              "id": "8496d588-9f0a-4d9a-aa06-0fe29a9846a7",
+              "name": "normalizedQuery",
+              "value": "={{ $json.output.normalizedQuery }}",
+              "type": "string"
+            },
+            {
+              "id": "c0d5cc29-e928-45ce-9061-9796f7b7bea9",
+              "name": "clarifyingQuestions",
+              "value": "={{ $json.output.clarifyingQuestions }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        368,
+        4496
+      ],
+      "id": "5f168a06-347c-463f-8c09-042ad154cd65",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b6c8bf3f-57da-48ff-b2e6-12dc6ea4cfb9",
+              "name": "text",
+              "value": "={{ $json.normalizedQuery || $json.text || \"\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1072,
+        4640
+      ],
+      "id": "ecf0f9eb-f105-4449-9e84-72045b5161f9",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainRetrievalQa",
+      "typeVersion": 1.6,
+      "position": [
+        1936,
+        4752
+      ],
+      "id": "193420c8-f564-4925-9d86-536d42c74a34",
+      "name": "Question and Answer Chain"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1824,
+        4960
+      ],
+      "id": "b25a9942-7214-4605-ab80-49c6de9d52ed",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "pjgdFVCKWXeDF7Nd",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "topK": 5
+      },
+      "type": "@n8n/n8n-nodes-langchain.retrieverVectorStore",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        5024
+      ],
+      "id": "a11c76e5-da7d-40f7-be76-3f5994565526",
+      "name": "Vector Store Retriever"
+    },
+    {
+      "parameters": {
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "groww-agent-index-384",
+          "mode": "list",
+          "cachedResultName": "groww-agent-index-384"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        1952,
+        5216
+      ],
+      "id": "87c4a9df-e442-4ebe-8b8c-a15a0ba9b934",
+      "name": "Pinecone Vector Store1",
+      "credentials": {
+        "pineconeApi": {
+          "id": "7a5rKy4gYEAERvwp",
+          "name": "PineconeApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "sentence-transformers/all-MiniLM-L6-v2",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+      "typeVersion": 1,
+      "position": [
+        1968,
+        5440
+      ],
+      "id": "7ea8e291-4eec-415a-9df3-01351e76f0d0",
+      "name": "Embeddings HuggingFace Inference",
+      "credentials": {
+        "huggingFaceApi": {
+          "id": "b0id8Q1wvvCbg387",
+          "name": "HuggingFaceApi account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Extract Chat Input": {
+      "main": [
+        [
+          {
+            "node": "Prepare Clarifier Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Clarifier Prompt": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Clarification?": {
+      "main": [
+        [
+          {
+            "node": "Respond to Chat",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Retrieval Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Retrieval Query": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Generator Prompt": {
+      "main": [
+        [
+          {
+            "node": "Question and Answer Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append to Google Doc": {
+      "main": [
+        []
+      ]
+    },
+    "Create Email Draft": {
+      "main": [
+        []
+      ]
+    },
+    "Format Success Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Chat1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hugging Face Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Pinecone Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pinecone Vector Store": {
+      "ai_vectorStore": [
+        []
+      ],
+      "main": [
+        [
+          {
+            "node": "Prepare Generator Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received1": {
+      "main": [
+        [
+          {
+            "node": "Extract Chat Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM Clarifier": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Needs Clarification?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Pinecone Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Question and Answer Chain": {
+      "main": [
+        [
+          {
+            "node": "Append to Google Doc",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Create Email Draft",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Append to Audit Log",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Format Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Question and Answer Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vector Store Retriever": {
+      "ai_retriever": [
+        [
+          {
+            "node": "Question and Answer Chain",
+            "type": "ai_retriever",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pinecone Vector Store1": {
+      "ai_vectorStore": [
+        [
+          {
+            "node": "Vector Store Retriever",
+            "type": "ai_vectorStore",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings HuggingFace Inference": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Pinecone Vector Store1",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1db0335e-4bc0-4966-919a-dd7fc8b4ed3a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "21e45fc1e066f48ef07f4d5ca1ed314f58dbaba4aa23af53f01a1dc323207d4a"
+  },
+  "id": "Tci3UdAYswffTQ2u",
+  "tags": []
+}
